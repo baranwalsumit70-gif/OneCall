@@ -83,7 +83,7 @@ fun SetupFlow() {
     ) {
         ClockLogo(40.dp)
         Spacer(Modifier.height(16.dp))
-        Text("OneCall", style = MaterialTheme.typography.headlineMedium)
+        Text("ClockIt", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(28.dp))
         error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
@@ -192,7 +192,7 @@ private fun ShowInvite(onPaired: () -> Unit, onError: (String) -> Unit) {
         onDispose { reg.remove() }
     }
 
-    Note("Ask your partner to open OneCall → Join, and scan this code. Do this in person.", align = TextAlign.Center)
+    Note("Ask your partner to open ClockIt → Join, and scan this code. Do this in person.", align = TextAlign.Center)
     Spacer(Modifier.height(24.dp))
     Box(Modifier.size(280.dp).clip(RoundedCornerShape(20.dp)).background(Ink.White).padding(14.dp)) {
         Image(bitmap, contentDescription = "Pairing QR code", modifier = Modifier.fillMaxSize())
@@ -221,7 +221,7 @@ private fun JoinInvite(onJoined: () -> Unit, onError: (String) -> Unit, onBack: 
     val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
         val text = result.contents ?: return@rememberLauncherForActivityResult
         val decoded = InviteCodec.decode(text)
-        if (decoded == null) onError("That QR code isn't a OneCall invitation") else { invite = decoded; codeText = "" }
+        if (decoded == null) onError("That QR code isn't a ClockIt invitation") else { invite = decoded; codeText = "" }
     }
 
     SectionLabel("Your name", Modifier.fillMaxWidth())
@@ -232,7 +232,7 @@ private fun JoinInvite(onJoined: () -> Unit, onError: (String) -> Unit, onBack: 
         Note("Invitation from ${invite!!.inviterName} · project ${invite!!.firebase.projectId}", Modifier.fillMaxWidth())
     } else {
         GhostButton("Scan QR code", {
-            scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Scan your partner's OneCall code")
+            scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Scan your partner's ClockIt code")
                 .setBeepEnabled(false).setOrientationLocked(false))
         })
         Spacer(Modifier.height(12.dp))
