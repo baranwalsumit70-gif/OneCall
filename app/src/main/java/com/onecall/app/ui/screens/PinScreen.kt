@@ -74,7 +74,7 @@ fun PinScreen(
     ) {
         ClockLogo(44.dp)
         Spacer(Modifier.height(20.dp))
-        Text("OneCall", style = MaterialTheme.typography.headlineMedium)
+        Text("ClockIt", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(8.dp))
         Note(message, align = TextAlign.Center, modifier = Modifier.testTag("pin_message"))
         Spacer(Modifier.height(36.dp))
