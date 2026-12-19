@@ -1,0 +1,14 @@
+{
+  "name": "onecall-rules-tests",
+  "private": true,
+  "scripts": {
+    "test": "mocha --timeout 20000 rules.test.mjs",
+    "emulate": "firebase emulators:exec --project demo-onecall --config ../firebase.json --only firestore \"npm test\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase": "^10.14.1",
+    "firebase-tools": "^13.24.0",
+    "mocha": "^10.7.3"
+  }
+}

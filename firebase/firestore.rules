@@ -1,0 +1,90 @@
+rules_version = '2';
+
+// OneCall: exactly two members per pair; nothing is discoverable or listable.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+
+    match /pairs/{pairId} {
+      function me() { return request.auth.uid; }
+      function isMemberOf(d) { return signedIn() && (me() == d.a || me() == d.b); }
+      function pairData() { return get(/databases/$(database)/documents/pairs/$(pairId)).data; }
+      function inPair() { return isMemberOf(pairData()); }
+      function inActivePair() { let p = pairData(); return isMemberOf(p) && p.status == 'active'; }
+      function partnerOf(p) { return me() == p.a ? p.b : p.a; }
+
+      // Only the two members can read a pair. No one can list pairs.
+      allow get: if isMemberOf(resource.data);
+      allow list: if false;
+
+      // Inviter creates an empty invitation.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['a','aName','aKey','b','bName','bKey','bProof','status','createdAt'])
+        && request.resource.data.a == me()
+        && request.resource.data.b == null
+        && request.resource.data.status == 'pending'
+        && request.resource.data.aKey is string && request.resource.data.aKey.size() < 200
+        && request.resource.data.aName is string && request.resource.data.aName.size() <= 24
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if signedIn() && (
+        // Joiner (knows the unguessable pairId from the QR) claims the empty seat once.
+        (resource.data.status == 'pending' && resource.data.b == null
+          && me() != resource.data.a
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['b','bName','bKey','bProof','status'])
+          && request.resource.data.b == me()
+          && request.resource.data.status == 'joined'
+          && request.resource.data.bKey is string && request.resource.data.bKey.size() < 200
+          && request.resource.data.bName is string && request.resource.data.bName.size() <= 24
+          && request.resource.data.bProof is string)
+        // Inviter accepts or rejects after checking the HMAC proof.
+        || (resource.data.status == 'joined' && me() == resource.data.a
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status in ['active', 'rejected'])
+        // Either member can revoke at any time.
+        || (isMemberOf(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status == 'revoked')
+      );
+
+      allow delete: if isMemberOf(resource.data);
+
+      // Push token + optional last-active time. Each member writes only their own doc.
+      match /members/{uid} {
+        allow read: if inPair();
+        allow create, update: if inPair() && uid == me()
+          && request.resource.data.keys().hasOnly(['fcmToken', 'lastSeen'])
+          && (!('lastSeen' in request.resource.data) || request.resource.data.lastSeen == request.time);
+        allow delete: if inPair() && uid == me();
+      }
+
+      // Temporary call signalling. Deleted after each call; TTL + scheduled cleanup as a backstop.
+      match /calls/{callId} {
+        allow read: if inActivePair();
+        allow create: if inActivePair()
+          && request.resource.data.keys().hasOnly(['from','to','state','offer','createdAt','expireAt'])
+          && request.resource.data.from == me()
+          && request.resource.data.to == partnerOf(pairData())
+          && request.resource.data.state == 'ringing'
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.offer.sdp.size() < 20000;
+        allow update: if inActivePair()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','answer'])
+          && request.resource.data.state in ['accepted','rejected','busy','missed','ended']
+          // Only the callee can answer.
+          && (!('answer' in request.resource.data.diff(resource.data).affectedKeys()) || me() == resource.data.to);
+        allow delete: if inActivePair();
+
+        match /candidates/{candId} {
+          allow read: if inActivePair();
+          allow create: if inActivePair()
+            && request.resource.data.keys().hasOnly(['from','mid','index','cand'])
+            && request.resource.data.from == me()
+            && request.resource.data.cand.size() < 1000;
+          allow delete: if inActivePair();
+        }
+      }
+    }
+  }
+}
